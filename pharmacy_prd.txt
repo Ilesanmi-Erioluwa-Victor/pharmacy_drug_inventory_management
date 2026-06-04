@@ -1,0 +1,914 @@
+# CODEX PROMPT — DESIGN AND DEVELOPMENT OF AN ENHANCED PHARMACY DRUG INVENTORY MANAGEMENT SYSTEM
+
+---
+
+## PROJECT OVERVIEW
+
+Build a full-stack web-based **Enhanced Pharmacy Drug Inventory Management System** for a pharmacy/hospital setting. This is an academic final year project that must reflect real-world pharmacy workflows. The system enables pharmacy staff to add, update, and monitor drug stock levels, track expiry dates, receive low-stock alerts, record drug dispensing transactions linked to patient records, and generate inventory reports for management review.
+
+**Tech Stack:**
+- Frontend: React.js (Vite) + Tailwind CSS
+- Backend: Node.js + Express.js
+- Database: MongoDB (Mongoose ODM)
+- Auth: JWT (JSON Web Tokens) + bcryptjs
+- Email Notifications: Nodemailer (for low-stock and expiry alerts)
+- PDF Generation: pdfkit (for inventory reports and dispensing receipts)
+- Charts: Recharts (for dashboard analytics)
+- Environment Config: dotenv
+
+---
+
+## COLOR PALETTE
+
+Use these exact color values throughout the entire UI via Tailwind config and CSS variables:
+
+```js
+// tailwind.config.js — extend colors
+colors: {
+  primary: {
+    DEFAULT: '#1B4F8A',   // Deep Pharmacy Blue — main brand color
+    light:   '#2D72C8',   // Hover/active states
+    dark:    '#102F54',   // Sidebar, navbar background
+    pale:    '#E8F0FB',   // Background tints, card fills
+  },
+  accent: {
+    DEFAULT: '#0F9D58',   // Pharmacy Green — success, stock OK
+    light:   '#D4EDDA',   // Green badge backgrounds
+    dark:    '#0A7A45',   // Hover state
+  },
+  warning: {
+    DEFAULT: '#F4A800',   // Low stock warning amber
+    light:   '#FFF3CD',   // Warning badge background
+    dark:    '#C47F00',
+  },
+  neutral: {
+    50:  '#F7F9FC',
+    100: '#EEF2F7',
+    200: '#DDE4EE',
+    300: '#BCC8DA',
+    400: '#8FA3BA',
+    500: '#5F7A96',
+    600: '#445C72',
+    700: '#2E3F52',
+    800: '#1A2535',
+    900: '#0D1520',
+  },
+  status: {
+    success:  '#0F9D58',
+    warning:  '#F4A800',
+    danger:   '#DC3545',
+    info:     '#0891B2',
+    expired:  '#DC3545',
+    expiring: '#F4A800',
+    instock:  '#0F9D58',
+    outstock: '#DC3545',
+  }
+}
+```
+
+**Design Rules:**
+- Navbar and Sidebar background: `primary.dark` (#102F54)
+- Page background: `neutral.50` (#F7F9FC)
+- Cards: white with `neutral.200` border and soft drop shadow
+- Primary buttons: `primary.DEFAULT` (#1B4F8A) with white text
+- Success/In-Stock badges: `accent.DEFAULT` background with white text
+- Low-Stock badges: `warning.DEFAULT` background with dark text
+- Expired badges: `status.expired` (#DC3545) background with white text
+- Table header rows: `primary.pale` (#E8F0FB)
+- Active sidebar item: `primary.light` with white text
+- Alert banners: amber background for low-stock, red for expired
+- Dashboard metric cards: white with colored left border accent
+
+---
+
+## MONOREPO FOLDER STRUCTURE
+
+```
+pharmacy-inventory-system/
+├── client/                            # React + Vite frontend
+│   ├── public/
+│   ├── src/
+│   │   ├── api/                       # Axios instance + all API call functions
+│   │   ├── assets/                    # Logo, pill icons, placeholder images
+│   │   ├── components/
+│   │   │   ├── common/                # Button, Input, Modal, Badge, Spinner, Table, Pagination
+│   │   │   ├── layout/                # Navbar, Sidebar, PageWrapper, AuthLayout
+│   │   │   └── features/              # DrugCard, StockBadge, AlertBanner, DispensingRow
+│   │   ├── context/                   # AuthContext (user, role, token)
+│   │   ├── hooks/                     # useAuth, useFetch, useSearch, useStockAlerts
+│   │   ├── pages/
+│   │   │   ├── auth/                  # Login.jsx, ForgotPassword.jsx, ResetPassword.jsx
+│   │   │   ├── admin/                 # Dashboard, UserManagement, Reports, AuditLogs, Settings
+│   │   │   ├── pharmacist/            # DrugList, AddDrug, EditDrug, Dispense, DispensingHistory
+│   │   │   └── manager/               # StockOverview, LowStockAlerts, ExpiryAlerts, Reports
+│   │   ├── routes/                    # ProtectedRoute.jsx, RoleRoute.jsx, AppRoutes.jsx
+│   │   ├── utils/                     # formatDate, formatCurrency, stockStatus, validators
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── tailwind.config.js
+│   └── vite.config.js
+│
+├── server/                            # Node.js + Express backend
+│   ├── config/
+│   │   ├── db.js                      # MongoDB connection via Mongoose
+│   │   └── email.js                   # Nodemailer transporter config
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── drugController.js
+│   │   ├── categoryController.js
+│   │   ├── supplierController.js
+│   │   ├── stockController.js
+│   │   ├── dispensingController.js
+│   │   ├── userController.js
+│   │   └── reportController.js
+│   ├── middleware/
+│   │   ├── authMiddleware.js          # Verify JWT
+│   │   ├── roleMiddleware.js          # Restrict by role
+│   │   ├── errorMiddleware.js
+│   │   └── alertMiddleware.js         # Auto-check stock and expiry after each update
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Drug.js
+│   │   ├── Category.js
+│   │   ├── Supplier.js
+│   │   ├── StockMovement.js
+│   │   ├── DispensingRecord.js
+│   │   └── AuditLog.js
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── drugRoutes.js
+│   │   ├── categoryRoutes.js
+│   │   ├── supplierRoutes.js
+│   │   ├── stockRoutes.js
+│   │   ├── dispensingRoutes.js
+│   │   ├── userRoutes.js
+│   │   └── reportRoutes.js
+│   ├── utils/
+│   │   ├── generateToken.js
+│   │   ├── generateDrugCode.js
+│   │   ├── checkStockAlerts.js        # Reusable function to detect low stock + expiry
+│   │   └── pdfGenerator.js
+│   ├── jobs/
+│   │   └── alertScheduler.js          # node-cron job: run expiry/low-stock check daily at 8AM
+│   ├── .env
+│   └── server.js
+│
+├── .gitignore
+└── README.md
+```
+
+---
+
+## DATABASE MODELS (Mongoose Schemas)
+
+### User.js
+```
+Fields:
+  - fullName: String, required
+  - email: String, required, unique
+  - password: String, required (bcrypt hashed)
+  - role: String, enum: ['admin', 'pharmacist', 'manager'], required
+  - phone: String
+  - isActive: Boolean, default: true
+  - profileImage: String
+  - createdAt, updatedAt (timestamps: true)
+```
+
+### Category.js
+```
+Fields:
+  - name: String, required, unique (e.g. Antibiotics, Analgesics, Vitamins, Antifungals)
+  - description: String
+  - createdBy: ObjectId ref User
+  - createdAt, updatedAt
+```
+
+### Supplier.js
+```
+Fields:
+  - name: String, required
+  - contactPerson: String
+  - phone: String, required
+  - email: String
+  - address: String
+  - notes: String
+  - isActive: Boolean, default: true
+  - createdBy: ObjectId ref User
+  - createdAt, updatedAt
+```
+
+### Drug.js
+```
+Fields:
+  - drugCode: String, unique (auto-generated e.g. DRG-0001)
+  - name: String, required
+  - genericName: String
+  - brand: String
+  - category: ObjectId ref Category, required
+  - supplier: ObjectId ref Supplier
+  - dosageForm: enum ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops', 'Inhaler', 'Suppository', 'Patch', 'Other']
+  - strength: String (e.g. "500mg", "250mg/5ml")
+  - unit: String (e.g. "Tablets", "Bottles", "Vials", "Sachets")
+  - unitPrice: Number, required
+  - sellingPrice: Number, required
+  - quantityInStock: Number, required, default: 0
+  - minimumStockLevel: Number, required, default: 10  ← threshold for low-stock alert
+  - expiryDate: Date, required
+  - manufacturingDate: Date
+  - batchNumber: String
+  - storageCondition: enum ['Room Temperature', 'Refrigerated', 'Frozen', 'Cool & Dry']
+  - description: String
+  - image: String (file path)
+  - isActive: Boolean, default: true
+  - addedBy: ObjectId ref User
+  - createdAt, updatedAt
+```
+
+### StockMovement.js
+```
+Fields:
+  - drug: ObjectId ref Drug, required
+  - movementType: enum ['Stock In', 'Stock Out', 'Adjustment', 'Return', 'Damage Write-Off'], required
+  - quantity: Number, required
+  - previousStock: Number
+  - newStock: Number
+  - reason: String
+  - supplier: ObjectId ref Supplier (for Stock In movements)
+  - invoiceNumber: String (for Stock In)
+  - performedBy: ObjectId ref User
+  - date: Date, default: Date.now
+  - notes: String
+```
+
+### DispensingRecord.js
+```
+Fields:
+  - dispensingCode: String, unique (auto-generated e.g. DISP-20250001)
+  - patientName: String, required
+  - patientID: String  (optional link to external patient system)
+  - patientPhone: String
+  - prescribedBy: String (doctor's name)
+  - dispensedBy: ObjectId ref User, required
+  - items: [
+      {
+        drug: ObjectId ref Drug,
+        drugName: String,
+        quantity: Number,
+        unitPrice: Number,
+        totalPrice: Number,
+        expiryDate: Date,
+        batchNumber: String
+      }
+    ]
+  - totalAmount: Number
+  - paymentMethod: enum ['Cash', 'Card', 'Insurance', 'NHIS', 'Free']
+  - notes: String
+  - date: Date, default: Date.now
+```
+
+### AuditLog.js
+```
+Fields:
+  - performedBy: ObjectId ref User
+  - action: String
+  - targetModel: String
+  - targetId: ObjectId
+  - details: String
+  - ipAddress: String
+  - timestamp: Date, default: Date.now
+```
+
+---
+
+## USER ROLES AND PERMISSIONS
+
+| Feature                             | Admin | Pharmacist | Manager |
+|-------------------------------------|-------|------------|---------|
+| Login / Access system               |  ✅   |    ✅      |   ✅    |
+| View drug inventory list            |  ✅   |    ✅      |   ✅    |
+| Add new drug to inventory           |  ✅   |    ✅      |   ❌    |
+| Edit drug details                   |  ✅   |    ✅      |   ❌    |
+| Delete / deactivate drug            |  ✅   |    ❌      |   ❌    |
+| Add stock (Stock In)                |  ✅   |    ✅      |   ❌    |
+| Adjust stock levels                 |  ✅   |    ✅      |   ❌    |
+| Record dispensing transaction       |  ✅   |    ✅      |   ❌    |
+| View dispensing history             |  ✅   |    ✅      |   ✅    |
+| View stock movement history         |  ✅   |    ✅      |   ✅    |
+| View low-stock alerts               |  ✅   |    ✅      |   ✅    |
+| View expiry alerts                  |  ✅   |    ✅      |   ✅    |
+| Manage categories                   |  ✅   |    ❌      |   ❌    |
+| Manage suppliers                    |  ✅   |    ✅      |   ❌    |
+| Manage system users                 |  ✅   |    ❌      |   ❌    |
+| View admin dashboard                |  ✅   |    ❌      |   ✅    |
+| Generate and export reports         |  ✅   |    ❌      |   ✅    |
+| View audit logs                     |  ✅   |    ❌      |   ❌    |
+
+---
+
+## BACKEND API ROUTES
+
+### Auth Routes — /api/auth
+- POST /login                — Login, returns JWT
+- POST /logout               — Client-side token clear
+- POST /forgot-password      — Send password reset email
+- POST /reset-password/:token — Reset password with token
+- GET  /me                   — Get current logged-in user
+
+### Drug Routes — /api/drugs
+- POST   /                   — Add new drug (Admin, Pharmacist)
+- GET    /                   — Get all drugs (paginated, searchable, filterable)
+- GET    /low-stock          — Get all drugs below minimumStockLevel
+- GET    /expiring           — Get drugs expiring within 30 / 60 / 90 days
+- GET    /expired            — Get all already-expired drugs
+- GET    /:id                — Get single drug full details
+- PUT    /:id                — Update drug details
+- DELETE /:id                — Soft delete/deactivate drug (Admin only)
+- POST   /:id/image          — Upload drug image (Multer)
+
+### Category Routes — /api/categories
+- POST   /                   — Create category (Admin)
+- GET    /                   — Get all categories
+- PUT    /:id                — Update category
+- DELETE /:id                — Delete category (Admin)
+
+### Supplier Routes — /api/suppliers
+- POST   /                   — Add supplier
+- GET    /                   — Get all suppliers
+- GET    /:id                — Single supplier + their supplied drugs
+- PUT    /:id                — Update supplier
+- DELETE /:id                — Deactivate supplier (Admin)
+
+### Stock Movement Routes — /api/stock
+- POST   /in                 — Record new stock arrival (Stock In)
+- POST   /adjust             — Adjust stock quantity with reason
+- POST   /writeoff           — Write off damaged/lost stock
+- GET    /history            — Get all stock movements (paginated)
+- GET    /drug/:drugId        — Get movement history for a specific drug
+
+### Dispensing Routes — /api/dispensing
+- POST   /                   — Record new dispensing transaction
+- GET    /                   — Get all dispensing records (paginated, filterable)
+- GET    /:id                — Single dispensing record full detail
+- GET    /patient/:patientId — All dispensing records for a patient ID
+- GET    /:id/receipt        — Generate PDF receipt for dispensing
+
+### User Routes — /api/users (Admin only)
+- POST   /                   — Create new user
+- GET    /                   — Get all users
+- GET    /:id                — Single user
+- PUT    /:id                — Update user / toggle active
+- DELETE /:id                — Deactivate user
+
+### Report Routes — /api/reports (Admin + Manager)
+- GET /summary               — Total drugs, low stock count, expired count, today's dispensing value
+- GET /stock-value           — Total inventory value (quantity × unitPrice per drug)
+- GET /dispensing-by-day     — Dispensing transactions grouped by day (last 30 days)
+- GET /top-dispensed         — Top 10 most dispensed drugs
+- GET /category-breakdown    — Drug count and stock value per category
+- GET /expiry-report         — Full expiry status report
+- GET /export/inventory      — Export full inventory as PDF
+- GET /export/dispensing     — Export dispensing report as PDF
+- GET /export/stock-movement — Export stock movement log as PDF
+
+### Audit Log Routes — /api/audit (Admin only)
+- GET /                      — All audit logs (paginated, filterable by user, action, date)
+
+---
+
+## FRONTEND PAGES AND FEATURES
+
+### 1. Login Page (/login)
+- Email + Password form with validation
+- Show/hide password toggle
+- "Forgot Password?" link
+- JWT stored in localStorage
+- Redirect to role-based dashboard on login success
+- Error message for invalid credentials
+
+### 2. Forgot Password / Reset Password
+- Enter email → receive reset link
+- Reset page: new password + confirm password with match validation
+
+### 3. Admin / Manager Dashboard (/dashboard)
+- Summary metric cards:
+  - Total Drugs in Inventory
+  - Total Stock Value (NGN)
+  - Low Stock Drugs count (clickable → Low Stock page)
+  - Expired Drugs count (clickable → Expiry page)
+  - Today's Dispensing Transactions count
+  - Today's Dispensing Revenue (NGN)
+- Alert banners at the top:
+  - Red banner: "X drug(s) have expired — View Now"
+  - Amber banner: "X drug(s) are running low on stock — View Now"
+- Bar chart: Dispensing transactions over last 14 days
+- Pie chart: Stock value distribution by category
+- Bar chart: Top 5 most dispensed drugs this month
+- Recent dispensing transactions table (last 5)
+- Recent stock movements table (last 5)
+
+### 4. Drug Inventory List (/drugs)
+- Search bar: search by drug name, generic name, brand, drug code
+- Filter by: Category, Supplier, Dosage Form, Stock Status (All / In Stock / Low Stock / Out of Stock / Expired)
+- Sort by: Name, Quantity, Expiry Date, Price
+- Table columns: Drug Code, Name, Category, Dosage Form, Strength, Qty in Stock, Min Level, Expiry Date, Unit Price, Status Badge, Actions
+- Status badge logic:
+  - "In Stock" (green) — quantity > minimumStockLevel
+  - "Low Stock" (amber) — quantity > 0 AND quantity ≤ minimumStockLevel
+  - "Out of Stock" (red) — quantity = 0
+  - "Expired" (red) — expiryDate < today
+  - "Expiring Soon" (amber) — expiryDate within 30 days
+- Actions per row: View, Edit, Stock In, Dispense
+- Add New Drug button (top right)
+- Pagination (10 per page)
+
+### 5. Add New Drug (/drugs/new)
+- Form fields:
+  - Drug Name (required)
+  - Generic Name
+  - Brand Name
+  - Category (dropdown — from DB)
+  - Supplier (dropdown — from DB)
+  - Dosage Form (dropdown)
+  - Strength (e.g. 500mg)
+  - Unit (Tablets, Bottles, Vials etc.)
+  - Unit/Purchase Price (NGN)
+  - Selling Price (NGN)
+  - Initial Quantity in Stock
+  - Minimum Stock Level (threshold for alert)
+  - Expiry Date (date picker)
+  - Manufacturing Date (date picker)
+  - Batch Number
+  - Storage Condition (dropdown)
+  - Description / Notes
+  - Drug Image (optional file upload)
+- Validation on all required fields
+- On submit: auto-generate DrugCode, save, redirect to drug list with toast
+
+### 6. Drug Detail Page (/drugs/:id)
+- Drug header: Image, Drug Code, Name, Generic Name, Brand, Category, Supplier
+- Info grid: Dosage Form, Strength, Unit, Storage Condition, Batch Number
+- Stock panel: Current Quantity, Minimum Level, Status Badge
+- Pricing panel: Unit Price, Selling Price, Total Stock Value
+- Expiry panel: Expiry Date, Manufacturing Date (with color coding — red if expired, amber if within 30 days)
+- Action buttons: Edit Drug, Add Stock, Record Dispensing
+- Tabs:
+  - Stock Movement History — table of all movements for this drug
+  - Dispensing History — all dispensing transactions involving this drug
+
+### 7. Edit Drug (/drugs/:id/edit)
+- Pre-filled form with all current drug details
+- Same validation as Add Drug
+- Save Changes button
+
+### 8. Stock In / Restock (/stock/in or Modal)
+- Drug selector (pre-filled if from drug page)
+- Quantity to add (required)
+- Supplier (dropdown)
+- Invoice/Purchase Order Number
+- Date of receipt
+- Notes
+- On submit: create StockMovement record (type: "Stock In"), update drug.quantityInStock, log audit entry
+
+### 9. Stock Adjustment (/stock/adjust or Modal)
+- Drug selector
+- Adjustment type: Add / Reduce
+- Quantity
+- Reason (required — e.g. "Damaged goods", "Stock count correction", "Returned to supplier")
+- On submit: create StockMovement (type: "Adjustment" or "Damage Write-Off"), update drug.quantityInStock, log audit
+
+### 10. Stock Movement History (/stock/history)
+- Table: Drug Name, Movement Type, Quantity (+/-), Previous Stock, New Stock, Reason, Performed By, Date
+- Filter by: Drug, Movement Type, Date range, Performed By
+- Color code rows: Stock In = green, Stock Out/Adjustment = amber, Damage/Write-Off = red
+- Pagination
+
+### 11. Record Dispensing (/dispensing/new)
+- Patient info: Patient Name (required), Patient ID (optional), Patient Phone, Prescribed By (doctor name)
+- Drug items section (dynamic — add multiple drugs per transaction):
+  - Drug selector (searchable dropdown)
+  - Auto-fill: Unit, Current Stock, Selling Price
+  - Quantity to dispense
+  - Line total auto-calculated
+  - Remove row button
+- Grand total auto-calculated at bottom
+- Payment Method dropdown
+- Notes textarea
+- On submit:
+  - Validate quantity does not exceed current stock
+  - Create DispensingRecord
+  - Deduct quantity from each drug's stock
+  - Create StockMovement records (type: "Stock Out") for each drug
+  - Trigger low-stock check after each deduction
+  - Generate dispensing code
+  - Redirect to dispensing receipt page
+
+### 12. Dispensing Receipt (/dispensing/:id/receipt)
+- Clean printable/PDF receipt layout:
+  - Pharmacy header (name, address, phone)
+  - Dispensing Code, Date, Time
+  - Patient details
+  - Itemized table: Drug Name, Qty, Unit Price, Total
+  - Grand Total
+  - Payment Method
+  - Dispensed By
+  - Footer: "Thank you — Keep medications out of reach of children"
+- Print button + Download PDF button
+
+### 13. Dispensing History (/dispensing)
+- Table: Dispensing Code, Patient Name, Patient ID, Items Count, Total Amount, Payment Method, Dispensed By, Date, Actions
+- Search by: Patient Name, Patient ID, Dispensing Code
+- Filter by: Date range, Payment Method, Dispensed By
+- Actions: View Details, Print Receipt
+- Pagination
+
+### 14. Low Stock Alerts (/alerts/low-stock)
+- Alert summary banner at top showing total count
+- Table of all drugs where quantityInStock ≤ minimumStockLevel:
+  - Drug Name, Category, Current Qty, Minimum Level, Shortage Gap, Supplier, Last Restocked
+- "Restock Now" button per row → opens Stock In modal
+- Export Low Stock list as PDF
+
+### 15. Expiry Alerts (/alerts/expiry)
+- Tabs: Expired | Expiring in 30 Days | Expiring in 60 Days | Expiring in 90 Days
+- Table per tab: Drug Name, Batch Number, Qty in Stock, Expiry Date, Days Until Expiry, Supplier
+- "Write Off" button for expired drugs → triggers Damage Write-Off adjustment
+- Export expiry report as PDF
+
+### 16. Supplier Management (/suppliers)
+- Table: Supplier Name, Contact Person, Phone, Email, Active/Inactive status, Actions
+- Add New Supplier → modal form
+- Edit Supplier → modal form
+- View Supplier → page showing supplier info + list of drugs they supply
+- Deactivate Supplier (Admin only)
+
+### 17. Category Management (/categories)
+- Table: Category Name, Description, Number of Drugs, Actions
+- Add / Edit / Delete (Admin only)
+- Cannot delete a category that has drugs assigned to it — show warning
+
+### 18. Reports (/reports) — Admin + Manager
+- Summary metrics at top
+- Charts section:
+  - Line chart: Daily dispensing revenue (last 30 days)
+  - Bar chart: Top 10 most dispensed drugs
+  - Pie chart: Drug distribution by category
+  - Bar chart: Stock value by category
+- Export buttons:
+  - Export Full Inventory Report (PDF)
+  - Export Dispensing Report (PDF) — with date range picker
+  - Export Stock Movement Report (PDF)
+  - Export Expiry Report (PDF)
+- Date range filter applies to all charts and exports
+
+### 19. User Management (/admin/users) — Admin only
+- Table: Name, Role, Email, Phone, Status, Created Date
+- Add New User → modal form (Name, Email, Role, Phone, Temp Password)
+- Edit User → update details, toggle active/inactive
+- No hard deletes — only deactivate
+
+### 20. Audit Logs (/admin/audit-logs) — Admin only
+- Table: User, Action, Target, Details, IP Address, Timestamp
+- Filter by: User, Action type, Date range
+- Pagination
+
+### 21. My Profile (/profile)
+- View own details
+- Edit name, phone
+- Change password (current + new + confirm)
+- Upload profile photo
+
+### 22. Settings (/admin/settings) — Admin only
+- Pharmacy name and contact info (used in PDF headers and emails)
+- Low-stock alert threshold default (global fallback)
+- Expiry alert window in days (default: 30 days)
+- Toggle email alert notifications on/off
+- Save Settings button
+
+---
+
+## NAVIGATION FLOW
+
+```
+[Login Page]
+     |
+     ▼
+[Role-Based Redirect]
+     |
+     ├── Admin ────────────────────▶ /dashboard
+     │                                   |
+     │        ┌──────────┬───────────────┼──────────────┬────────────┐
+     │        ▼          ▼               ▼              ▼            ▼
+     │    Drug List   Stock Mgmt     Dispensing      Reports     User Mgmt
+     │       |           |               |
+     │    Add Drug    Stock In        New Dispense
+     │    Edit Drug   Adjust Stock    Dispense History
+     │    Drug Detail Stock History   Receipt
+     │
+     │        ┌──────────────────────────┐
+     │        ▼                          ▼
+     │   Low Stock Alerts           Expiry Alerts
+     │        |                          |
+     │   Restock Modal              Write-Off Action
+     │
+     ├── Pharmacist ──────────────▶ /dashboard (limited)
+     │                                   |
+     │        ┌──────────┬───────────────┴────────────┐
+     │        ▼          ▼                            ▼
+     │    Drug List   Stock In / Adjust          New Dispensing
+     │    Drug Detail Stock History              Dispensing History
+     │                                           Receipt
+     │        ┌──────────────┐
+     │        ▼              ▼
+     │   Low Stock Alerts  Expiry Alerts
+     │
+     └── Manager ───────────────▶ /dashboard (read-only analytics)
+                                        |
+                               ┌────────┴────────┐
+                               ▼                 ▼
+                          Reports           Alerts (View Only)
+                          Dispensing History Stock Movement History
+```
+
+**Sidebar Navigation per Role:**
+
+Admin Sidebar:
+- Dashboard
+- Drug Inventory
+- Stock Management → Stock In / Adjustment / History
+- Dispensing → New Dispensing / History
+- Alerts → Low Stock / Expiry
+- Suppliers
+- Categories
+- Reports
+- Users
+- Audit Logs
+- Settings
+- My Profile
+- Logout
+
+Pharmacist Sidebar:
+- Dashboard
+- Drug Inventory
+- Stock In
+- Stock History
+- New Dispensing
+- Dispensing History
+- Low Stock Alerts
+- Expiry Alerts
+- Suppliers
+- My Profile
+- Logout
+
+Manager Sidebar:
+- Dashboard
+- Drug Inventory (View Only)
+- Dispensing History (View Only)
+- Stock Movement History (View Only)
+- Low Stock Alerts (View Only)
+- Expiry Alerts (View Only)
+- Reports
+- My Profile
+- Logout
+
+---
+
+## AUTOMATED ALERT SYSTEM
+
+### Real-time Alerts (triggered on every stock update):
+- After every Stock Out (dispensing), run `checkStockAlerts(drugId)`:
+  - If `quantityInStock <= minimumStockLevel`: mark drug for alert, send email to admin and manager
+  - If `quantityInStock === 0`: send "Out of Stock" critical alert email
+
+### Scheduled Daily Alerts (node-cron — runs every day at 8:00 AM):
+- Query all drugs where `expiryDate <= today + 30 days`
+- Send daily summary email to admin and manager listing:
+  - Drugs expiring within 30 days
+  - Drugs already expired
+  - Drugs currently out of stock
+  - Drugs below minimum stock level
+
+### In-App Alert Indicators:
+- Red/amber notification badge on sidebar "Alerts" menu item showing count
+- Dashboard alert banners (dismissible per session)
+- Drug list table rows highlighted in red (expired) or amber (low stock / expiring soon)
+
+---
+
+## SECURITY REQUIREMENTS
+
+1. All passwords hashed with bcryptjs (saltRounds: 10)
+2. JWT tokens expire in 8 hours
+3. All protected routes use `authMiddleware` to verify JWT
+4. Role-restricted routes use `roleMiddleware(['admin'])` or `roleMiddleware(['admin', 'manager'])`
+5. Every CREATE, UPDATE, DELETE operation writes to AuditLog with user, action, target, IP, timestamp
+6. Multer validates drug image uploads: JPEG/PNG only, max 2MB
+7. Input validation on all API routes — reject malformed or missing required fields with 400 errors
+8. CORS restricted to frontend origin only
+9. Environment secrets (MONGO_URI, JWT_SECRET, EMAIL_USER, EMAIL_PASS) in .env — never committed to git
+
+---
+
+## EMAIL NOTIFICATION SCENARIOS
+
+Use Nodemailer for:
+1. **Low Stock Alert** — Email to Admin + Manager when a drug falls below minimum stock level. Include drug name, current quantity, minimum level, and a "Restock Now" link.
+2. **Out of Stock Alert** — Critical email when drug quantity reaches 0.
+3. **Expiry Warning** — Daily email listing drugs expiring within 30 days.
+4. **Expired Drug Alert** — Email when a drug's expiry date has passed.
+5. **Password Reset** — Staff password reset link (expires in 1 hour).
+6. **New Account Created** — Welcome email to new staff with temporary password and login link.
+
+---
+
+## PDF GENERATION
+
+Generate PDF documents for:
+1. **Dispensing Receipt** — Pharmacy header, dispensing code, patient info, itemized drug table, grand total, payment method, dispensed by, timestamp.
+2. **Full Inventory Report** — All drugs with current stock, minimum level, expiry date, stock value per drug, total inventory value at bottom.
+3. **Dispensing Report** — Date-range summary of all dispensing transactions, total revenue, top dispensed drugs.
+4. **Stock Movement Report** — Log of all stock movements within a date range.
+5. **Expiry Report** — All expired and expiring-soon drugs with batch numbers, quantities, and supplier info.
+6. **Low Stock Report** — All drugs below minimum level with shortage gap and supplier contact.
+
+---
+
+## ADDITIONAL SCENARIOS TO COVER
+
+1. **Prevent Dispensing Expired Drugs** — If a drug's expiry date has passed, block dispensing and show an error: "This drug is expired and cannot be dispensed."
+2. **Prevent Over-Dispensing** — If requested dispensing quantity exceeds current stock, block submission and show: "Insufficient stock. Available: X units."
+3. **Duplicate Drug Prevention** — Before adding a drug, check if a drug with the same name + dosage form + strength + batch number already exists. Show a warning.
+4. **Soft Delete** — Never hard-delete drugs. Set `isActive: false`. Inactive drugs do not appear in dispensing dropdowns but remain in reports and history.
+5. **Stock Value Calculation** — Automatically compute and display total inventory value (sum of quantity × unitPrice for all active drugs) on dashboard.
+6. **Auto-generate DrugCode** — Format: DRG-NNNN (e.g. DRG-0042), sequentially auto-incremented.
+7. **Auto-generate DispensingCode** — Format: DISP-YYYYNNNNN (e.g. DISP-20250001), per year.
+8. **Responsive Design** — All pages fully responsive using Tailwind breakpoints (mobile, tablet, desktop).
+9. **Empty States** — Meaningful messages when lists are empty (e.g. "No low-stock drugs at this time").
+10. **Loading Spinners** — Show loading state during all API calls.
+11. **Toast Notifications** — Use react-hot-toast for all success/error/warning feedback.
+12. **Confirm Dialogs** — Confirm before any delete, deactivate, or write-off action.
+13. **Search Debounce** — Drug search debounced by 400ms.
+14. **Pagination** — Server-side pagination on all list views (default 10 items per page).
+15. **Date Formatting** — All dates displayed as DD/MM/YYYY.
+16. **Currency Formatting** — All prices shown as NGN with comma separators (e.g. NGN 1,500.00).
+17. **Session Expiry Handling** — Auto-redirect to login with "Session expired" message on JWT expiry.
+18. **Print Styles** — Dispensing receipts and reports have clean CSS print styles.
+19. **Dashboard Real-time Stats** — All dashboard metric cards pull from fresh API data on each page load.
+
+---
+
+## DOCUMENTATION TO INCLUDE
+
+Generate a `/docs` folder OR a detailed `README.md` with:
+
+1. **Project Title and Abstract** — As per the approved proposal
+2. **System Requirements** — Node.js v18+, MongoDB v6+, npm
+3. **Installation Guide** — Step-by-step setup for both client and server
+4. **Environment Variables Reference** — All .env keys with descriptions
+5. **API Documentation** — All routes, methods, required headers, request body schema, sample responses
+6. **Database Schema Diagrams** — ERD description for all 7 models and their relationships
+7. **Role and Permission Matrix** — Full table as defined above
+8. **User Manual** — How each role navigates and uses the system with screenshots guide
+9. **Alert System Documentation** — How real-time and scheduled alerts work
+10. **Security Features** — JWT, bcrypt, RBAC, audit logging, input validation, CORS
+11. **Known Limitations** — No barcode scanner integration, no offline mode, no SMS alerts
+12. **Future Improvements** — Barcode scanning, SMS via Termii/Twilio, mobile app, insurance billing integration
+13. **References** — APA 7th edition format for all frameworks, libraries, and academic sources
+
+---
+
+## HOW TO DEFEND THIS PROJECT (Defense Preparation Notes)
+
+Include as `DEFENSE_NOTES.md` in the project root:
+
+**Q: Why did you choose MongoDB for a pharmacy inventory system?**
+A: MongoDB's flexible document model is well-suited for drug records that can have varying fields (e.g. some drugs have batch numbers, others have storage conditions, others have multiple dispensing entries). It also handles the array-based prescription items in dispensing records naturally. For a project of this scale, MongoDB with Mongoose provides fast development speed and sufficient performance.
+
+**Q: What is the purpose of the StockMovement model?**
+A: The StockMovement model maintains a complete history of every change to a drug's stock quantity — whether it was a restock, dispensing deduction, adjustment, or damage write-off. This provides a full audit trail for inventory accountability, allows management to trace discrepancies, and supports the generation of stock movement reports.
+
+**Q: How do low-stock alerts work in your system?**
+A: There are two mechanisms. First, real-time alerts: whenever a dispensing transaction reduces a drug's stock, the system checks if the new quantity is at or below the drug's defined minimum stock level. If so, an email alert is sent immediately to the admin and manager. Second, scheduled alerts: a cron job runs every morning at 8 AM and sends a consolidated daily summary email listing all low-stock, out-of-stock, and expiring drugs.
+
+**Q: How do you prevent a pharmacist from dispensing an expired drug?**
+A: Before recording a dispensing transaction, the backend validates the expiry date of each drug selected. If any drug's `expiryDate` is earlier than today's date, the API returns a 400 error with the message "Drug [name] has expired and cannot be dispensed." This check is also enforced on the frontend to prevent expired drugs from appearing in the dispensing drug selector.
+
+**Q: What is role-based access control and how is it implemented?**
+A: RBAC restricts system features based on a user's assigned role (Admin, Pharmacist, Manager). On the backend, a `roleMiddleware` function checks the `req.user.role` value decoded from the JWT token and compares it to the array of permitted roles for that route. If the role is not permitted, a 403 Forbidden response is returned. On the frontend, `RoleRoute` components conditionally render sidebar items and pages based on the authenticated user's role.
+
+**Q: How is the total inventory value calculated?**
+A: The system aggregates all active drugs and computes the sum of `quantityInStock × unitPrice` for each drug. This is performed as a MongoDB aggregation pipeline query in the reports controller and returned as the total stock value metric on the dashboard.
+
+**Q: What is an audit log and why is it important in a pharmacy system?**
+A: An audit log records every significant action in the system — who added or edited a drug, who dispensed medication, who adjusted stock, and when. In a pharmacy context, this is critical for accountability, detecting unauthorized changes, identifying dispensing errors, and complying with regulatory and institutional data integrity requirements.
+
+**Q: How do you handle the scenario where two pharmacists try to dispense the last unit of a drug simultaneously?**
+A: The dispensing controller uses a MongoDB `findOneAndUpdate` with a conditional query that only decrements stock if `quantityInStock >= requestedQuantity`. If the condition fails (stock is insufficient), it returns an error. This atomic operation prevents over-dispensing race conditions.
+
+**Q: Why did you include a Manager role separate from Admin?**
+A: In real pharmacy settings, managers oversee operational performance, review reports, and monitor stock levels but do not directly handle drug entry or dispensing. The Manager role reflects this separation of concerns — they have read-only access to inventory, full access to reports and dashboards, and receive alert emails, but cannot modify drug data. This mirrors a realistic organizational hierarchy.
+
+**Q: How does the dispensing receipt work?**
+A: When a dispensing transaction is submitted, the system creates a `DispensingRecord` document with all items, quantities, prices, and patient details. A unique dispensing code (e.g. DISP-20250042) is auto-generated. The pharmacist can then view a formatted receipt page with an itemized table and download it as a PDF using pdfkit. The PDF includes the pharmacy's name, address, and contact information pulled from the system settings.
+
+---
+
+## SAMPLE .ENV FILE
+
+```
+# Server
+PORT=5000
+NODE_ENV=development
+
+# MongoDB
+MONGO_URI=mongodb://localhost:27017/pharmacy_inventory_db
+
+# JWT
+JWT_SECRET=your_super_secret_jwt_key_here
+JWT_EXPIRES_IN=8h
+
+# Email (use Gmail App Password)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=youremail@gmail.com
+EMAIL_PASS=your_app_password_here
+EMAIL_FROM=PharmacySystem <youremail@gmail.com>
+
+# Client URL (for CORS and reset links)
+CLIENT_URL=http://localhost:5173
+
+# Pharmacy Info (used in PDF headers and emails)
+PHARMACY_NAME=City Pharmacy
+PHARMACY_ADDRESS=123 Health Street, Lagos, Nigeria
+PHARMACY_PHONE=+234 800 000 0000
+```
+
+---
+
+## INITIAL SEED DATA
+
+On first run with empty database, automatically seed:
+1. Admin user: `admin@pharmacy.com` / `Admin@1234`
+2. Pharmacist user: `pharmacist@pharmacy.com` / `Pharma@1234`
+3. Manager user: `manager@pharmacy.com` / `Manager@1234`
+4. Five drug categories: Antibiotics, Analgesics, Vitamins, Antifungals, Antihypertensives
+5. Two suppliers with full details
+6. Eight sample drugs across different categories (including at least one expired, one low-stock, one expiring soon)
+7. Three sample dispensing records linked to sample drugs
+8. Stock movement history entries for the sample drugs
+
+---
+
+## PACKAGE.JSON DEPENDENCIES
+
+### Client (client/package.json)
+```json
+{
+  "dependencies": {
+    "react": "^18",
+    "react-dom": "^18",
+    "react-router-dom": "^6",
+    "axios": "^1",
+    "react-hot-toast": "^2",
+    "react-hook-form": "^7",
+    "recharts": "^2",
+    "react-datepicker": "^6",
+    "@heroicons/react": "^2"
+  },
+  "devDependencies": {
+    "vite": "^5",
+    "@vitejs/plugin-react": "^4",
+    "tailwindcss": "^3",
+    "postcss": "^8",
+    "autoprefixer": "^10"
+  }
+}
+```
+
+### Server (server/package.json)
+```json
+{
+  "dependencies": {
+    "express": "^4",
+    "mongoose": "^8",
+    "bcryptjs": "^2",
+    "jsonwebtoken": "^9",
+    "multer": "^1",
+    "nodemailer": "^6",
+    "dotenv": "^16",
+    "cors": "^2",
+    "pdfkit": "^0.14",
+    "node-cron": "^3",
+    "express-async-handler": "^1",
+    "morgan": "^1"
+  },
+  "devDependencies": {
+    "nodemon": "^3"
+  }
+}
+```
+
+---
+
+*End of Codex Prompt — Enhanced Pharmacy Drug Inventory Management System*
+*Academic Final Year Project | Delta State Polytechnic, Otefe-Oghara*
